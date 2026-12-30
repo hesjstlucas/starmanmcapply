@@ -5,7 +5,7 @@
   "description": "Self-hosted staff application portal for gaming communities.",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && prisma db push && next build",
     "start": "next start",
     "lint": "next lint",
     "postinstall": "prisma generate",
@@ -14,6 +14,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "typecheck": "tsc --noEmit",
     "setup": "npm install && prisma migrate dev --name init && npm run db:seed"
+
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -53,3 +54,4 @@
     "typescript": "^5.6.2"
   }
 }
+
