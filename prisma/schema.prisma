@@ -1,20 +1,12 @@
 // prisma/schema.prisma
-// SQLite default. To switch engines: change `provider` to "mysql" or
-// "postgresql" and point DATABASE_URL at the new server — the schema is
-// written to be engine-portable (String-based statuses/field types, cuid PKs,
-// no engine-specific column types).
-//
-// Why String instead of native enums/JSON:
-// - SQLite (the zero-setup default) has neither enums nor JSON columns.
-// - Validation happens in src/lib/enums.ts (const maps + zod), which is the
-//   single source of truth for every status/field-type value in the app.
+// PostgreSQL configuration for production deployment (e.g., Render).
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
