@@ -1,0 +1,122 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens. The accent is one CSS variable — buyers reskin in one line:
+ *   :root { --accent: 262 83% 58%; }  (any hsl triplet)
+ * Dark is the default; `.light` on <html> flips the palette.
+ */
+@layer base {
+  :root {
+    --accent: 235 76% 64%; /* #5865F2 — blurple, Discord's home turf */
+    --accent-foreground: 0 0% 100%;
+
+    --background: 240 9% 7%;   /* #101014 */
+    --foreground: 240 12% 92%; /* #e7e7ec */
+
+    --card: 240 8% 10%;        /* #18181f */
+    --card-foreground: 240 12% 92%;
+    --popover: 240 8% 10%;
+    --popover-foreground: 240 12% 92%;
+
+    --border: 240 9% 16%;      /* #23232c */
+    --input: 240 9% 16%;
+    --ring: var(--accent);
+
+    --muted: 240 7% 14%;
+    --muted-foreground: 240 6% 57%; /* #8b8b98 */
+
+    --primary: var(--accent);
+    --primary-foreground: var(--accent-foreground);
+
+    --secondary: 240 7% 14%;
+    --secondary-foreground: 240 12% 92%;
+
+    --destructive: 0 72% 56%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Status colors — the product's structural motif. */
+    --success: 142 60% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 57%;
+    --warning-foreground: 240 10% 8%;
+    --info: 213 94% 62%;
+    --info-foreground: 240 10% 8%;
+  }
+
+  .light {
+    --accent: 235 62% 51%; /* #4c5ad4 — darkened for contrast on white */
+
+    --background: 0 0% 100%;
+    --foreground: 240 10% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 12%;
+
+    --border: 240 10% 90%;
+    --input: 240 10% 90%;
+    --ring: var(--accent);
+
+    --muted: 240 12% 96%;
+    --muted-foreground: 240 5% 40%;
+
+    --secondary: 240 12% 96%;
+    --secondary-foreground: 240 10% 12%;
+
+    --destructive: 0 74% 46%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 142 71% 38%;
+    --success-foreground: 0 0% 100%;
+    --warning: 32 95% 44%;
+    --warning-foreground: 0 0% 100%;
+    --info: 213 92% 48%;
+    --info-foreground: 0 0% 100%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    /* The site background is near-black; pure black OLED-darkens the edges. */
+    color-scheme: dark;
+  }
+  html.light {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv05" 1; /* Geist's single-story 'a' in mono contexts */
+  }
+
+  ::selection {
+    background: hsl(var(--accent) / 0.35);
+  }
+}
+
+@layer components {
+  /* Answers column on the application detail page — pure typography. */
+  .answer-block {
+    @apply py-4 border-b border-border/60 last:border-0;
+  }
+  .answer-label {
+    @apply text-sm text-muted-foreground mb-1;
+  }
+  .answer-value {
+    @apply text-[15px] leading-relaxed whitespace-pre-wrap break-words;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

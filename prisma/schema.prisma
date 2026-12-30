@@ -1,0 +1,216 @@
+// prisma/schema.prisma
+// SQLite default. To switch engines: change `provider` to "mysql" or
+// "postgresql" and point DATABASE_URL at the new server — the schema is
+// written to be engine-portable (String-based statuses/field types, cuid PKs,
+// no engine-specific column types).
+//
+// Why String instead of native enums/JSON:
+// - SQLite (the zero-setup default) has neither enums nor JSON columns.
+// - Validation happens in src/lib/enums.ts (const maps + zod), which is the
+//   single source of truth for every status/field-type value in the app.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ── Auth (NextAuth Prisma adapter tables) ───────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  discordId     String    @unique
+  username      String    // Discord username (new-style, no discriminator)
+  globalName    String?   // Discord display name, if set
+  avatar        String?   // Discord avatar hash (rendered via CDN, never raw HTML)
+  /// JSON array of Discord guild role ids, refreshed on every login.
+  roles         String    @default("[]")
+  /// owner | admin | reviewer | none — resolved from Discord roles at login.
+  appRole       String    @default("none")
+  banned        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts     Account[]
+  sessions     Session[]
+  applications Application[]
+  comments     Comment[]
+  auditLogs    AuditLog[]
+  decidedApplications Application[] @relation("DecidedBy")
+
+  @@index([appRole])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ── Site settings (singleton rows, editable from the dashboard) ─────────────
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique // e.g. "site", "discord", "staffRoles", "embedTemplates"
+  value String // JSON payload validated by src/lib/settings.ts
+}
+
+// ── Forms ───────────────────────────────────────────────────────────────────
+
+model Form {
+  id          String   @id @default(cuid())
+  title       String
+  /// URL-safe id used in /apply/[slug]. Generated from the title, unique.
+  slug        String   @unique
+  description String   @default("")
+  bannerImage String?  // remote URL, optional
+  isOpen      Boolean  @default(true)
+  /// 0 = unlimited concurrent open applications per community.
+  maxOpenApps Int      @default(0)
+  /// Days before a user may reapply after a rejection. 0 = no cooldown.
+  cooldownDays Int     @default(0)
+  /// Minimum Discord account age in days to apply. 0 = no requirement.
+  minAccountAgeDays Int @default(0)
+  /// Discord role id required to apply. Empty = open to everyone.
+  requiredRoleId String @default("")
+  /// Per-form Discord webhook. Empty = fall back to the global webhook.
+  webhookUrl  String   @default("")
+  webhookEnabled Boolean @default(true)
+
+  fields       FormField[]
+  applications Application[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([isOpen])
+}
+
+model FormField {
+  id          String @id @default(cuid())
+  formId      String
+  /// short_text | long_text | number | dropdown | multiselect | checkbox |
+  /// date | discord_username | minecraft_username | yes_no
+  type        String
+  label       String
+  description String @default("")
+  placeholder String @default("")
+  required    Boolean @default(false)
+  minLength   Int?
+  maxLength   Int?
+  /// ECMA regex source string; validated against RE2-safe subset at save time.
+  regex       String?
+  /// JSON array of { value, label } for dropdown/multiselect.
+  options     String? // JSON
+  /// JSON { fieldId, operator: equals|not|contains, value } or null.
+  visibleIf   String? // JSON
+  order       Int
+
+  form Form @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId, order])
+}
+
+// ── Applications ────────────────────────────────────────────────────────────
+
+model Application {
+  id     String @id @default(cuid())
+  formId String
+  userId String
+  /// draft | submitted | interview | info_requested | accepted | denied
+  /// (const map in src/lib/enums.ts — String for SQLite portability)
+  status String @default("draft")
+  /// JSON map fieldId -> answer, kept in sync with Response rows on submit.
+  data   String @default("{}")
+  /// Decision reason shown to the applicant and sent to Discord.
+  decisionReason String?
+  /// Staff member who last changed the status.
+  decidedById  String?
+  submittedAt  DateTime?
+  decidedAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  form     Form      @relation(fields: [formId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User?    @relation("DecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  responses  Response[]
+  comments   Comment[]
+
+  // Reviewer queue ordering: newest first within a status slice.
+  @@index([status, updatedAt])
+  @@index([formId, status])
+  @@index([userId, status])
+}
+
+model Response {
+  id            String @id @default(cuid())
+  applicationId String
+  fieldId       String
+  /// Sanitized string value (arrays JSON-encoded, checkbox -> "true"/"false").
+  value         String
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, fieldId])
+}
+
+model Comment {
+  id            String   @id @default(cuid())
+  applicationId String
+  authorId      String
+  body          String   // sanitized plain text; never rendered as HTML
+  createdAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String   // e.g. "application.accept", "form.create"
+  targetType String   // "application" | "form" | "setting" | "user"
+  targetId   String?
+  /// JSON payload with extra context (old/new status, form title, …).
+  meta       String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}

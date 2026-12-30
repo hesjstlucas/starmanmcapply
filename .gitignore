@@ -1,0 +1,29 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# database
+prisma/*.db
+prisma/*.db-journal
+*.sqlite
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+.env
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# playwright artifacts
+.playwright-cli/
+test-results/
